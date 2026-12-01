@@ -17,6 +17,7 @@ class Metrics {
     this.instance = randomUUID();
     this.startedAt = timestamp();
     this.requests = Object.fromEntries(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD', 'OTHER'].map(method => [method, 0]));
+    this.responses = {};
     this.auth = { successful: 0, failed: 0 };
     this.users = new Map();
     this.endpointLatency = new Map();
@@ -36,6 +37,8 @@ class Metrics {
     res.once('finish', () => {
       const method = Object.hasOwn(this.requests, req.method) ? req.method : 'OTHER';
       this.requests[method]++;
+      const statusCode = String(res.statusCode);
+      this.responses[statusCode] = (this.responses[statusCode] || 0) + 1;
       // Route templates avoid exporting IDs, query strings, or arbitrary URL paths.
       const endpoint = req.route && req.route.path !== '*' ? `${req.baseUrl || ''}${req.route.path}` : 'unmatched';
       const key = `${method} ${endpoint}`;
@@ -110,6 +113,7 @@ class Metrics {
     const memoryPercent = 100 * (1 - os.freemem() / os.totalmem());
     const metrics = [
       counter('http_requests', Object.entries(this.requests).map(([method, value]) => [value, { method }])),
+      counter('http_responses', Object.entries(this.responses).map(([status_code, value]) => [value, { status_code }])),
       counter('auth_attempts', Object.entries(this.auth).map(([result, value]) => [value, { result }])),
       gauge('active_users', this.users.size),
       gauge('cpu_usage_percent', Math.max(0, Math.min(100, cpuPercent)), '%'),
