@@ -7,6 +7,7 @@ const { authRouter } = require('./authRouter.js');
 const { asyncHandler, StatusCodeError } = require('../endpointHelper.js');
 
 const orderRouter = express.Router();
+let enableChaos = false;
 
 orderRouter.docs = [
   {
@@ -41,6 +42,24 @@ orderRouter.docs = [
     response: { order: { franchiseId: 1, storeId: 1, items: [{ menuId: 1, description: 'Veggie', price: 0.05 }], id: 1 }, jwt: '1111111111' },
   },
 ];
+
+// Toggle the chaos monkey (admin only).
+orderRouter.put(
+  '/chaos/:state',
+  authRouter.authenticateToken,
+  asyncHandler(async (req, res) => {
+    if (!req.user.isRole(Role.Admin)) {
+      throw new StatusCodeError('unable to change chaos setting', 403);
+    }
+
+    if (req.params.state !== 'true' && req.params.state !== 'false') {
+      throw new StatusCodeError('state must be true or false', 400);
+    }
+
+    enableChaos = req.params.state === 'true';
+    res.json({ chaos: enableChaos });
+  })
+);
 
 // getMenu
 orderRouter.get(
@@ -78,6 +97,12 @@ orderRouter.get(
 orderRouter.post(
   '/',
   authRouter.authenticateToken,
+  (req, res, next) => {
+    if (enableChaos && Math.random() < 0.5) {
+      return next(new StatusCodeError('Chaos monkey', 500));
+    }
+    next();
+  },
   asyncHandler(async (req, res) => {
     const orderReq = req.body;
     const order = await DB.addDinerOrder(req.user, orderReq);
