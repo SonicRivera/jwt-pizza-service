@@ -143,3 +143,9 @@ jobs:
       - name: Deploy new container
         run: |
           aws ecs update-service --cluster jwt-pizza-service-next --service jwt-pizza-service-next --force-new-deployment
+      - name: Annotate deployment in Grafana
+          run: |
+            curl -s -X POST https://shortcushion2524.grafana.net/api/annotations \
+            -H "Authorization: Bearer ${{ secrets.GRAFANA_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"dashboardUID":"sn9swgl", "panelId":2, "tags":["backend","production"], "text":"Version '"$version"' deployed" }'
